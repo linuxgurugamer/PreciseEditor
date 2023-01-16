@@ -1,4 +1,5 @@
 ﻿using UnityEngine;
+using static PreciseEditor.RegisterToolbar;
 
 namespace PreciseEditor
 {
@@ -35,13 +36,15 @@ namespace PreciseEditor
             {
                 return EditorLogic.SelectedPart;
             }
-
             Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
             EditorLogic editorLogic = EditorLogic.fetch;
 
-            if (editorLogic && Physics.Raycast(ray, out RaycastHit rayCastHit))
+            if (editorLogic && Physics.Raycast(ray, out RaycastHit rayCastHit, 1000f, LayerUtil.DefaultEquivalent))
             {
-                return editorLogic.ship.Parts.Find(p => p.gameObject == rayCastHit.transform.gameObject);
+                Part part = editorLogic.ship.Parts.Find(p => p.gameObject == rayCastHit.transform.gameObject);
+                if (part != null) return part;
+
+                return FlightGlobals.GetPartUpwardsCached(rayCastHit.collider.gameObject);
             }
 
             return null;

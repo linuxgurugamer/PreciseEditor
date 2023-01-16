@@ -1,9 +1,20 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
-# Visual Studio 15
-VisualStudioVersion = 15.0.27703.2000
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PreciseEditor", "PreciseEditor\PreciseEditor.csproj", "{8FB5D29A-C718-4D1D-9F60-E6264E80AADF}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution Items", "{43698B04-5F9C-4326-8821-37A2D3FBBB85}"
+	ProjectSection(SolutionItems) = preProject
+		buildRelease.bat = buildRelease.bat
+		CHANGELOG.md = CHANGELOG.md
+		deploy.bat = deploy.bat
+		jenkins.txt = jenkins.txt
+		LICENSE.md = LICENSE.md
+		PreciseEditor.version = PreciseEditor.version
+		README.md = README.md
+	EndProjectSection
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

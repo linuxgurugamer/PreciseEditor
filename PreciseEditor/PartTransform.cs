@@ -110,7 +110,7 @@ namespace PreciseEditor
             }
         }
 
-        private static void UpdateEditorGizmo(Part part)
+        internal static void UpdateEditorGizmo(Part part)
         {
             if (part == EditorLogic.SelectedPart)
             {

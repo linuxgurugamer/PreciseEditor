@@ -1,4 +1,5 @@
 ﻿using UnityEngine;
+using static PreciseEditor.RegisterToolbar;
 
 namespace PreciseEditor
 {
@@ -19,6 +20,7 @@ namespace PreciseEditor
 
         public void Show(Part part, Space space, bool compoundTargetSelected)
         {
+            Log.Info("AxisLines.Show");
             Material material = new Material(Shader.Find("KSP/UnlitColor"));
             GameObject axisX = CreateAxis("AxisX", material, red);
             GameObject axisY = CreateAxis("AxisY", material, green);
@@ -49,7 +51,6 @@ namespace PreciseEditor
             axisSpace = space;
             axisCompoundTargetSelected = compoundTargetSelected;
             Vector3[] directions = new Vector3[] { transform.right, transform.up, transform.forward };
-
             for (int index = 0; index < axis.Length; index++)
             {
                 LineRenderer lineRenderer = axis[index].GetComponent<LineRenderer>();

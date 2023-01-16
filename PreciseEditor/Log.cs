@@ -1,4 +1,5 @@
-﻿using System;
+﻿#if false
+using System;
 using UnityEngine;
 using System.Diagnostics;
 
@@ -32,3 +33,4 @@ namespace PreciseEditor
 	}
 }
 
+#endif

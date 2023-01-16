@@ -28,9 +28,16 @@ namespace PreciseEditor
             }
         }
 
+        protected void SaveWinPos()
+        {
+            RectTransform rectTransform = popupDialog.GetComponent<RectTransform>();
+            Vector3 position = rectTransform.position / GameSettings.UI_SCALE;
+            dialogRect.x = position.x / Screen.width + 0.5f;
+            dialogRect.y = position.y / Screen.height + 0.5f;
+        }
         protected void SaveWindowPosition()
         {
-            if (popupDialog)
+            if (popupDialog )
             {
                 RectTransform rectTransform = popupDialog.GetComponent<RectTransform>();
                 Vector3 position = rectTransform.position / GameSettings.UI_SCALE;

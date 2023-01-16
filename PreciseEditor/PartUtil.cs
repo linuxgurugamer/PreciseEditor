@@ -1,4 +1,5 @@
 ﻿using UnityEngine;
+using static PreciseEditor.RegisterToolbar;
 
 namespace PreciseEditor
 {
@@ -71,6 +72,7 @@ namespace PreciseEditor
                 }
                 else
                 {
+                    Log.Info("GetRotation, rotation: " + part.transform.rotation + ", localRotation: " + part.transform.localRotation);
                     return part.transform.rotation;
                 }
             }

@@ -1,5 +1,38 @@
 ## CHANGELOG
 
+TODO
+	Add +/- to individual fields
+	Add +/- to  complete row
+	Add "apply" button, active only after a manual edit
+	try to have undo button show # of entries on stack
+	Could you add a button on the Precise Editor 'Vessel' window for editing a root part?
+
+A button will be opening the same editing window, as clicking `P` on the root part.
+Editing position of a root part is also editing position of a whole vessel, so it could be there for convenience.
+
+1.5.0
+	Adoption by LGG
+	Added support for ToolbarController (removed about 100 lines of code)
+	Added AssemblyVersion.tt
+	Added InstallChecker
+	Moved DLL into Plugins directory
+	Replaced logging code with KSP_Log
+	Recompiled for 1.12
+	Added code to set defaults if cfg file is missing
+	Optimized a bit by having the Collider window only do the raycast if it's visible
+	Fixed not being able to select robotic parts
+	Added Copy/paste Position (XYZ), with locking
+	Added Copy/paste Rotation (XYZ), with locking
+		Note:  The Copy/Paste/Lock buttons are icons, when the mouse is over them, the button gets highlighted and the icon can't be seen
+	Added an Undo stack, dealing with pos and rot, saves an Undo as an operation
+	Added an undo button
+
+	New Dependencies
+		ToolbarController
+		ClickThroughBlocker
+		SpaceTuxLibrary
+
+
 ### 1.4.0
 - Recompiled for KSP 1.9.0
 - Added /10 and x10 buttons for - / + values (Requested by flart)

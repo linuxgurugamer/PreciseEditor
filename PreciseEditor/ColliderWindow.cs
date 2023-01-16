@@ -16,6 +16,7 @@ namespace PreciseEditor
 
         public void Update()
         {
+            if (PartEditionWindow.showColliders)
             partUnderCursor = PreciseEditor.GetPartUnderCursor();
         }
 

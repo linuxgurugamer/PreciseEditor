@@ -1,10 +1,16 @@
 ﻿using UnityEngine;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using TMPro;
+
+using static PreciseEditor.RegisterToolbar;
+using KSP.UI.Screens.DebugToolbar.Screens.Cheats;
 
 namespace PreciseEditor
 {
+
+
     public class PartEditionWindow : BaseWindow
     {
         private const string CFG_FILE = "PreciseEditor.cfg";
@@ -18,18 +24,59 @@ namespace PreciseEditor
         private Part part = null;
         private Part newPart = null;
         private Vector3 position;
-        private Quaternion rotation;
+        private Quaternion partRotation;
         private Space referenceSpace = Space.World;
         private bool compoundTargetSelected = false;
         private bool showAttachment = false;
-        private bool showColliders = false;
+        internal static bool showColliders = false;
         private AttachmentWindow attachmentWindow = null;
         private ColliderWindow colliderWindow = null;
         private AxisLines axisLines = null;
 
+        #region Stack
+        Stack<StackRec> stack = new Stack<StackRec>();
+
+        void ClearStack()
+        {
+            stack.Clear();
+        }
+
+        void PushRot()
+        {
+            Vector3 vector = partRotation.eulerAngles;
+            Log.Info("Pushrot, vector: " + vector);
+
+            stack.Push(new StackRec(RECTYPE.quaternion, partRotation));
+            //stack.Push(new StackRec(RECTYPE.rot, vector));
+        }
+        void PushPos()
+        {
+            Vector3 position = PartUtil.GetPosition(part, referenceSpace, compoundTargetSelected);
+            stack.Push(new StackRec(RECTYPE.pos, position));
+        }
+
+        void PushDeltaPos()
+        {
+            stack.Push(new StackRec(RECTYPE.deltaPos, deltaPosition));
+        }
+
+        void PushDeltaRot()
+        {
+            stack.Push(new StackRec(RECTYPE.deltaRot, deltaRotation));
+        }
+
+        StackRec Pop(out RECTYPE type)
+        {
+            StackRec rec = stack.Pop();
+            type = rec.type;
+            return rec;
+        }
+        #endregion
+
         public PartEditionWindow()
         {
-            dialogRect = new Rect(0.5f, 0.75f, 750f, 175f);
+            Log.Info("PartEditionWinddow instantiator");
+            dialogRect = new Rect(0.5f, 0.75f, 825f, 175f);
         }
 
         public void Start()
@@ -46,28 +93,44 @@ namespace PreciseEditor
                 if (ValidatePart())
                 {
                     position = PartUtil.GetPosition(part, referenceSpace, compoundTargetSelected);
-                    rotation = PartUtil.GetRotation(part, referenceSpace, compoundTargetSelected);
+                    partRotation = PartUtil.GetRotation(part, referenceSpace, compoundTargetSelected);
                     axisLines.UpdateAxis(part, referenceSpace, compoundTargetSelected);
                 }
             }
         }
 
-        public void Show(Part part)
+        Sprite copySprite = null, pasteSprite, closedLockSprite, openLockSprite;
+        Sprite plusMinusSprite, undoSprite;
+
+        //        using UnityEngine;
+        //using System.Collections;
+        //using System.IO;
+
+        void LoadSprites()
         {
-            if (IsVisible())
+            if (copySprite == null)
             {
-                Hide();
-                newPart = part;
-                return;
+                string prefix = KSPUtil.ApplicationRootPath + "GameData/PreciseEditor/Textures/";
+
+                copySprite = IMG2Sprite.instance.LoadNewSprite(prefix + "copy.png");
+                pasteSprite = IMG2Sprite.instance.LoadNewSprite(prefix + "paste.png");
+
+                closedLockSprite = IMG2Sprite.instance.LoadNewSprite(prefix + "closedLock.png");
+                openLockSprite = IMG2Sprite.instance.LoadNewSprite(prefix + "openLock.png");
+
+                plusMinusSprite = IMG2Sprite.instance.LoadNewSprite(prefix + "PlusMinus.png");
+                undoSprite = IMG2Sprite.instance.LoadNewSprite(prefix + "undo.png");
             }
+        }
 
-            LoadCfgFile();
 
-            this.part = part;
+        DialogGUIButton buttonPasteRot, buttonPastePos, buttonRotLock, buttonPosLock;
 
+        void InitDialog()
+        {
             DialogGUISpace spaceAxisLeft = new DialogGUISpace(30f);
             DialogGUISpace spaceAxisCenter = new DialogGUISpace(115f);
-            DialogGUISpace spaceAxisRight = new DialogGUISpace(120f);
+            DialogGUISpace spaceAxisRight = new DialogGUISpace(110f);
             DialogGUISpace spaceTransform = new DialogGUISpace(15f);
             DialogGUISpace spaceTransformRight = new DialogGUISpace(70f);
             DialogGUIButton buttonReferenceSpace = new DialogGUIButton(GetReferenceSpaceLabel, ToggleReferenceSpace, 100f, LINE_HEIGHT, false);
@@ -102,18 +165,41 @@ namespace PreciseEditor
             DialogGUIButton buttonDeltaRotDiv = new DialogGUIButton("/10", delegate { SetDeltaRotation((deltaRotation / 10).ToString()); }, 35f, LINE_HEIGHT, false);
             DialogGUIButton buttonDeltaRotMult = new DialogGUIButton("×10", delegate { SetDeltaRotation((deltaRotation * 10).ToString()); }, 35f, LINE_HEIGHT, false);
 
+            DialogGUIButton buttonCopyRot = new DialogGUIButton(copySprite, delegate { CopyRot(); }, LINE_HEIGHT, LINE_HEIGHT, false);
+            buttonPasteRot = new DialogGUIButton(pasteSprite, delegate { PasteRot(); }, LINE_HEIGHT, LINE_HEIGHT, false);
+            DialogGUIButton buttonCopyPos = new DialogGUIButton(copySprite, delegate { CopyPos(); }, LINE_HEIGHT, LINE_HEIGHT, false);
+            buttonPastePos = new DialogGUIButton(pasteSprite, delegate { PastePos(); }, LINE_HEIGHT, LINE_HEIGHT, false);
+
+            buttonRotLock = new DialogGUIButton(lockRot ? closedLockSprite : openLockSprite, delegate { ToggleRotLock(); }, LINE_HEIGHT, LINE_HEIGHT, false);
+            buttonPosLock = new DialogGUIButton(lockPos ? closedLockSprite : openLockSprite, delegate { TogglePosLock(); }, LINE_HEIGHT, LINE_HEIGHT, false);
+
+            DialogGUIButton buttonUndo = new DialogGUIButton(undoSprite, delegate { Undo(); }, LINE_HEIGHT, LINE_HEIGHT, false);
+            DialogGUITextInput undoCount= new DialogGUITextInput("", false, 3, delegate (string value) { return null; }, delegate { return "(" +stack.Count.ToString()+")"; }, TMP_InputField.ContentType.DecimalNumber, LINE_HEIGHT);
+            DialogGUISpace spaceUndo= new DialogGUISpace(30f);
+
+
             DialogGUIButton buttonZeroRot = new DialogGUIButton("Zero", delegate { RotateZero(); }, 70f, LINE_HEIGHT, false);
 
             DialogGUIToggleButton toggleButtonAttachment = new DialogGUIToggleButton(showAttachment, "Attachment Rules", delegate { ToggleAttachment(); }, -1, LINE_HEIGHT);
             DialogGUIToggleButton toggleButtonColliders = new DialogGUIToggleButton(showColliders, "Colliders", delegate { ToggleColliders(); }, -1, LINE_HEIGHT);
+
+
+            DialogGUIToggleButton buttonApply = new DialogGUIToggleButton(showColliders, "Apply", delegate { ToggleColliders(); }, -1, LINE_HEIGHT);
+
+
             DialogGUISpace spaceToCenter = new DialogGUISpace(-1);
             DialogGUIButton buttonClose = new DialogGUIButton("Close", delegate { CloseWindow(); }, 140f, LINE_HEIGHT, true);
 
             List<DialogGUIBase> dialogGUIBaseList = new List<DialogGUIBase>
             {
-                new DialogGUIHorizontalLayout(TextAnchor.MiddleCenter, buttonReferenceSpace, spaceAxisLeft, labelX, spaceAxisCenter, labelY, spaceAxisCenter, labelZ, spaceAxisRight, labelMinusPlus, spaceTransformRight),
-                new DialogGUIHorizontalLayout(TextAnchor.MiddleCenter, labelPosition, buttonPosXMinus, inputPositionX, buttonPosXPlus, spaceTransform, buttonPosYMinus, inputPositionY, buttonPosYPlus, spaceTransform, buttonPosZMinus, inputPositionZ, buttonPosZPlus, spaceTransform, buttonDeltaPosDiv, inputDeltaPosition, buttonDeltaPosMult, spaceTransformRight),
-                new DialogGUIHorizontalLayout(TextAnchor.MiddleCenter, labelRotation, buttonRotXMinus, inputRotationX, buttonRotXPlus, spaceTransform, buttonRotYMinus, inputRotationY, buttonRotYPlus, spaceTransform, buttonRotZMinus, inputRotationZ, buttonRotZPlus, spaceTransform, buttonDeltaRotDiv, inputDeltaRotation, buttonDeltaRotMult, buttonZeroRot)
+                new DialogGUIHorizontalLayout(TextAnchor.MiddleCenter, buttonReferenceSpace, spaceAxisLeft, labelX, spaceAxisCenter,
+                    labelY, spaceAxisCenter, labelZ, spaceAxisRight, labelMinusPlus, spaceTransformRight, buttonUndo, undoCount, spaceUndo),
+                new DialogGUIHorizontalLayout(TextAnchor.MiddleCenter, labelPosition, buttonPosXMinus, inputPositionX, buttonPosXPlus,
+                    spaceTransform, buttonPosYMinus, inputPositionY, buttonPosYPlus, spaceTransform, buttonPosZMinus, inputPositionZ,
+                    buttonPosZPlus, spaceTransform, buttonDeltaPosDiv, inputDeltaPosition, buttonDeltaPosMult, buttonCopyPos, buttonPastePos, buttonPosLock, spaceTransformRight),
+                new DialogGUIHorizontalLayout(TextAnchor.MiddleCenter, labelRotation, buttonRotXMinus, inputRotationX, buttonRotXPlus,
+                    spaceTransform, buttonRotYMinus, inputRotationY, buttonRotYPlus, spaceTransform, buttonRotZMinus, inputRotationZ,
+                    buttonRotZPlus, spaceTransform, buttonDeltaRotDiv, inputDeltaRotation, buttonDeltaRotMult, buttonCopyRot, buttonPasteRot,buttonRotLock, buttonZeroRot)
             };
             if (part.isCompund)
             {
@@ -121,11 +207,12 @@ namespace PreciseEditor
                 DialogGUIButton buttonCompound = new DialogGUIButton(GetCompoundLabel, ToggleCompound, 100f, LINE_HEIGHT, false);
                 dialogGUIBaseList.Add(new DialogGUIHorizontalLayout(TextAnchor.MiddleCenter, labelCompound, buttonCompound));
             }
-            dialogGUIBaseList.Add(new DialogGUIHorizontalLayout(toggleButtonAttachment, toggleButtonColliders));
+            dialogGUIBaseList.Add(new DialogGUIHorizontalLayout(toggleButtonAttachment, buttonApply, toggleButtonColliders));
             dialogGUIBaseList.Add(new DialogGUIHorizontalLayout(spaceToCenter, buttonClose, spaceToCenter));
 
             string windowTitle = FormatLabel("Precise Editor - ") + part.partInfo.title;
             dialog = new MultiOptionDialog("partEditionDialog", "", windowTitle, HighLogic.UISkin, dialogRect, new DialogGUIVerticalLayout(dialogGUIBaseList.ToArray()));
+            Hide();
             popupDialog = PopupDialog.SpawnPopupDialog(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), dialog, false, HighLogic.UISkin, false);
             popupDialog.onDestroy.AddListener(SaveWindowPosition);
             popupDialog.onDestroy.AddListener(RemoveControlLock);
@@ -147,6 +234,25 @@ namespace PreciseEditor
             SetTextInputListeners(inputDeltaPosition);
             SetTextInputListeners(inputDeltaRotation);
 
+            axisLines.Show(part, referenceSpace, compoundTargetSelected);
+
+        }
+
+        public void Show(Part part)
+        {
+            if (IsVisible())
+            {
+                Hide();
+                newPart = part;
+                return;
+            }
+            this.part = part;
+            ClearStack();
+            LoadCfgFile();
+            LoadSprites();
+
+            InitDialog();
+
             if (showAttachment)
             {
                 attachmentWindow.Show(part);
@@ -157,7 +263,7 @@ namespace PreciseEditor
                 colliderWindow.Show(part);
             }
 
-            axisLines.Show(part, referenceSpace, compoundTargetSelected);
+            //axisLines.Show(part, referenceSpace, compoundTargetSelected);
         }
 
         private string GetCfgPath()
@@ -165,10 +271,27 @@ namespace PreciseEditor
             return KSPUtil.ApplicationRootPath + "GameData/PreciseEditor/PluginData/" + CFG_FILE;
         }
 
+        string[] Load_Cfg_File()
+        {
+            string[] lines;
+
+            string filePath = GetCfgPath();
+            if (File.Exists(filePath))
+                lines = System.IO.File.ReadAllLines(filePath);
+            else
+            {
+                lines = new string[4];
+                lines[0] = "ANCHOR = source";
+                lines[1] = "DELTA_POSITION = 0.2000";
+                lines[2] = "DELTA_ROTATION = 15.0000";
+                lines[3] = "REFERENCE_SPACE = absolute";
+            }
+
+            return lines;
+        }
         private void LoadCfgFile()
         {
-            string filePath = GetCfgPath();
-            string[] lines = System.IO.File.ReadAllLines(filePath);
+            var lines = Load_Cfg_File();
 
             foreach (string line in lines)
             {
@@ -197,7 +320,10 @@ namespace PreciseEditor
         private void SaveCfgValue(string key, string value)
         {
             string filePath = GetCfgPath();
-            string[] lines = System.IO.File.ReadAllLines(filePath);
+            //string[] lines = System.IO.File.ReadAllLines(filePath);
+
+            var lines = Load_Cfg_File();
+
             int lineNumber = 0;
 
             foreach (string line in lines)
@@ -216,8 +342,14 @@ namespace PreciseEditor
             System.IO.File.WriteAllLines(filePath, lines);
         }
 
+        bool dialogRefreshInProgress = false;
         private void OnPopupDialogDestroy()
         {
+            if (dialogRefreshInProgress)
+            {
+                dialogRefreshInProgress = false;
+                return;
+            }
             axisLines.Hide();
             if (newPart)
             {
@@ -329,6 +461,8 @@ namespace PreciseEditor
 
         private string SetPosition(int vectorIndex, string value)
         {
+            PushPos();
+
             Vector3 newPosition = GetWorldPositionToBeSet(vectorIndex, value);
             Vector3 oldPosition = PartUtil.GetPosition(part, Space.World, compoundTargetSelected);
             Bounds partBounds;
@@ -390,13 +524,28 @@ namespace PreciseEditor
             return position[vectorIndex].ToString(FORMAT);
         }
 
-        private string SetRotation(int vectorIndex, string value)
+        private string SetRotation(int vectorIndex, string value, bool saveCurrent = true)
         {
+            if (saveCurrent)
+                PushRot();
+
             float fValue = float.Parse(value, CultureInfo.InvariantCulture.NumberFormat);
             Quaternion rotation = PartUtil.GetRotation(part, referenceSpace, compoundTargetSelected);
             Vector3 partEulerAngles = rotation.eulerAngles;
+
             Vector3 eulerAngles = new Vector3(0, 0, 0);
-            eulerAngles[vectorIndex] = fValue - partEulerAngles[vectorIndex];
+            if (vectorIndex == 2 && EditorDriver.editorFacility == EditorFacility.VAB)
+            {
+                eulerAngles[vectorIndex] = partEulerAngles[vectorIndex];
+            }
+            else
+            {
+                if (vectorIndex == 1)
+                    eulerAngles[vectorIndex] = fValue - partEulerAngles[vectorIndex];
+                else
+                    eulerAngles[vectorIndex] = partEulerAngles[vectorIndex] - fValue;
+            }
+
             if (part.isCompund)
             {
                 CompoundPartTransform.Rotate((CompoundPart)part, eulerAngles, referenceSpace, compoundTargetSelected);
@@ -405,16 +554,18 @@ namespace PreciseEditor
             {
                 PartTransform.Rotate(part, eulerAngles, referenceSpace);
             }
+            
             return value;
         }
 
         private string GetRotation(int vectorIndex)
-        {
-            return rotation.eulerAngles[vectorIndex].ToString(FORMAT);
+        {           
+            return partRotation.eulerAngles[vectorIndex].ToString(FORMAT);
         }
 
         private string SetDeltaPosition(string value)
         {
+            PushDeltaPos();
             deltaPosition = float.Parse(value, CultureInfo.InvariantCulture.NumberFormat);
             SaveCfgValue("DELTA_POSITION", deltaPosition.ToString(FORMAT));
             return value;
@@ -422,6 +573,7 @@ namespace PreciseEditor
 
         private string SetDeltaRotation(string value)
         {
+            PushDeltaRot();
             deltaRotation = float.Parse(value, CultureInfo.InvariantCulture.NumberFormat);
             SaveCfgValue("DELTA_ROTATION", deltaRotation.ToString(FORMAT));
             return value;
@@ -436,6 +588,169 @@ namespace PreciseEditor
             SetPosition(vectorIndex, newValue.ToString());
         }
 
+        // 
+        // Copy/Paste code
+        //
+        string rot0 = null, rot1, rot2;
+        Quaternion savedRot;
+        bool rotClipboard = false;
+
+        string pos0 = null, pos1, pos2;
+        bool posClickboard = false;
+
+        bool lockRot = false;
+        bool lockPos = false;
+
+        private void CopyRot()
+        {
+            if (!lockRot)
+            {
+                rotClipboard = true;
+                savedRot = partRotation;
+                rot0 = GetRotation(0);
+                rot1 = GetRotation(1);
+                rot2 = GetRotation(2);
+                Log.Info("CopyRot, rot0: " + rot0 + ", rot1: " + rot1 + ", rot2: " + rot2);
+            }
+            else
+                ScreenMessages.PostScreenMessage("Rotation clipboard is locked", 5);
+
+        }
+        private void PasteRot()
+        {
+            if (rot0 != null)
+            {
+                Log.Info("PasteRot, rot0: " + rot0 + ", rot1: " + rot1 + ", rot2: " + rot2);
+                part.transform.rotation = savedRot;
+                PartTransform.UpdateEditorGizmo(part);
+                GameEvents.onEditorPartEvent.Fire(ConstructionEventType.PartRotated, part);
+
+                return;
+                SetRotation(0, rot0);
+                SetRotation(1, rot1, false);
+                SetRotation(2, rot2, false);
+                //rot0 = null;
+            }
+        }
+
+        private void CopyPos()
+        {
+            if (!lockPos)
+            {
+                posClickboard = true;
+                pos0 = GetPosition(0);
+                pos1 = GetPosition(1);
+                pos2 = GetPosition(2);
+                Log.Info("CopyPos, pos0: " + pos0 + ", pos1: " + pos1 + ", pos2: " + pos2);
+            }
+            else
+                ScreenMessages.PostScreenMessage("Position clipboard is locked", 5);
+
+        }
+
+        private void PastePos()
+        {
+            if (pos0 != null)
+            {
+                SetPosition(0, pos0);
+                SetPosition(1, pos1);
+                SetPosition(2, pos2);
+                //pos0 = null;
+            }
+        }
+
+        private void ToggleRotLock()
+        {
+            if (rotClipboard)
+            {
+                lockRot = !lockRot;
+                buttonRotLock.image = lockRot ? closedLockSprite : openLockSprite;
+                dialogRefreshInProgress = true;
+                SaveWinPos();
+                InitDialog();
+            }
+            else
+                ScreenMessages.PostScreenMessage("No data in clipboard to locked", 5);
+        }
+
+        private void TogglePosLock()
+        {
+            if (posClickboard)
+            {
+                lockPos = !lockPos;
+                buttonPosLock.image = lockPos ? closedLockSprite : openLockSprite;
+                dialogRefreshInProgress = true;
+                SaveWinPos();
+                InitDialog();
+            }
+            else
+                ScreenMessages.PostScreenMessage("No data in clipboard to locked", 5);
+        }
+        //
+        // End of Copy/Paste code
+        //
+
+        private void Undo()
+        {
+            if (stack.Count == 0)
+                return;
+
+            Log.Info("stack.Count: " + stack.Count);
+
+            var r = stack.Pop();
+            Log.Info("type: " + r.type.ToString());
+            switch (r.type)
+            {
+                case RECTYPE.pos:
+                    if (part.isCompund)
+                    {
+                        CompoundPartTransform.SetWorldPosition((CompoundPart)part, r.vector, compoundTargetSelected);
+                    }
+                    else
+                    {
+                        PartTransform.SetWorldPosition(part, r.vector);
+                    }
+
+                    break;
+                case RECTYPE.rot:
+                    Log.Info("Undo, vector: " + r.vector);
+                    part.transform.rotation = Quaternion.Euler( r.vector);
+                    PartTransform.UpdateEditorGizmo(part);
+                    GameEvents.onEditorPartEvent.Fire(ConstructionEventType.PartRotated, part);
+                    break;
+#if false
+                    if (part.isCompund)
+                    {
+                        CompoundPartTransform.Rotate((CompoundPart)part, r.vector, referenceSpace, compoundTargetSelected);
+                    }
+                    else
+                    {
+                        PartTransform.Rotate(part, r.vector, referenceSpace);
+                    }
+                    break;
+#endif
+                case RECTYPE.quaternion:
+                    part.transform.rotation = r.quat;
+                    PartTransform.UpdateEditorGizmo(part);
+                    GameEvents.onEditorPartEvent.Fire(ConstructionEventType.PartRotated, part);
+
+                    break;
+
+                    //SetRotation(0, r.vector.x.ToString(), false);
+                    //SetRotation(1, r.vector.y.ToString(), false);
+                    //SetRotation(2, r.vector.z.ToString(), false);
+                    break;
+                case RECTYPE.deltaPos:
+                    deltaPosition = r.delta;
+                    SaveCfgValue("DELTA_POSITION", deltaPosition.ToString(FORMAT));
+                    break;
+                case RECTYPE.deltaRot:
+                    deltaRotation = r.delta;
+                    SaveCfgValue("DELTA_ROTATION", deltaRotation.ToString(FORMAT));
+                    break;
+            }
+        }
+
         private void RotateZero()
         {
             for (int i = 0; i < 3; i++)
@@ -447,6 +762,7 @@ namespace PreciseEditor
         }
         private void Rotate(int vectorIndex, bool inverse)
         {
+            PushRot();
             Vector3 eulerAngles = new Vector3(0, 0, 0);
             eulerAngles[vectorIndex] = inverse ? -deltaRotation : deltaRotation;
 

@@ -1,6 +1,8 @@
 ﻿using System;
 using UnityEngine;
 using KSP.UI.Screens;
+using ToolbarControl_NS;
+using static PreciseEditor.RegisterToolbar;
 
 namespace PreciseEditor
 {
@@ -9,22 +11,55 @@ namespace PreciseEditor
 	{
         const string texPathDefault = "PreciseEditor/Textures/AppLauncherIcon";
 
+        internal const string MODID = "PreciseEditor_NS";
+        internal const string MODNAME = "Precise Editor";
+        ToolbarControl toolbarControl;
+        private const string BlizzyToolbarIconActive = texPathDefault;
+        private const string BlizzyToolbarIconInactive = texPathDefault;
+        private const string StockToolbarIconActive = texPathDefault;
+        private const string StockToolbarIconInactive = texPathDefault;
+
+
         public static AppLauncherButton Instance;
 
         static string[] imgSuffixes = new string[] { ".png", ".jpg", ".gif", ".PNG", ".JPG", ".GIF" };
 
-        private ApplicationLauncherButton button = null;
-        private Texture2D texture = null;
+        //private ApplicationLauncherButton button = null;
+        //private Texture2D texture = null;
 
+        static void Toggle()
+        {
+            PreciseEditor.Instance.vesselWindow.Toggle();
+        }
         private void Awake()
         {
+            Log.Debug("AppLauncherButton.Awake");
+            toolbarControl = gameObject.AddComponent<ToolbarControl>();
+            toolbarControl.AddToAllToolbars(Toggle, Toggle,
+                ApplicationLauncher.AppScenes.VAB | ApplicationLauncher.AppScenes.SPH,
+                MODID,
+                "PreciseEditorButton",
+                StockToolbarIconActive,
+                StockToolbarIconInactive,
+                BlizzyToolbarIconActive,
+                BlizzyToolbarIconInactive,
+                MODNAME
+            );
+#if false
             if (AppLauncherButton.Instance == null)
             {
                 GameEvents.onGUIApplicationLauncherReady.Add(this.OnGuiAppLauncherReady);
                 Instance = this;
             }
+#endif
         }
-
+        private void OnDestroy()
+        {
+            if (toolbarControl != null)
+                Destroy(toolbarControl);
+            toolbarControl = null;
+        }
+#if false
         private void Start ()
 		{
 			if (button == null)
@@ -154,5 +189,6 @@ namespace PreciseEditor
 				Log.Error ("Error updating ApplicationLauncher button: " + ex.Message);
 			}
 		}
-	}
+#endif
+    }
 }
