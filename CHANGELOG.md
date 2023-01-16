@@ -26,6 +26,7 @@ Editing position of a root part is also editing position of a whole vessel, so i
 		Note:  The Copy/Paste/Lock buttons are icons, when the mouse is over them, the button gets highlighted and the icon can't be seen
 	Added an Undo stack, dealing with pos and rot, saves an Undo as an operation
 	Added an undo button
+	Minor repositioning of the -/+ column header
 
 	New Dependencies
 		ToolbarController
