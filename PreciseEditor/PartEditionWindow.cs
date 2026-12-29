@@ -43,16 +43,15 @@ namespace PreciseEditor
 
         void PushRot()
         {
-            Vector3 vector = partRotation.eulerAngles;
-            Log.Info("Pushrot, vector: " + vector);
+            Quaternion worldRot = PartUtil.GetRotation(part, Space.World, compoundTargetSelected);
+            Log.Info("Pushrot, vector: " + worldRot.eulerAngles);
 
-            stack.Push(new StackRec(RECTYPE.quaternion, partRotation));
-            //stack.Push(new StackRec(RECTYPE.rot, vector));
+            stack.Push(new StackRec(RECTYPE.quaternion, worldRot));
         }
         void PushPos()
         {
-            Vector3 position = PartUtil.GetPosition(part, referenceSpace, compoundTargetSelected);
-            stack.Push(new StackRec(RECTYPE.pos, position));
+            Vector3 worldPos = PartUtil.GetPosition(part, Space.World, compoundTargetSelected);
+            stack.Push(new StackRec(RECTYPE.pos, worldPos));
         }
 
         void PushDeltaPos()
@@ -461,8 +460,6 @@ namespace PreciseEditor
 
         private string SetPosition(int vectorIndex, string value)
         {
-            PushPos();
-
             Vector3 newPosition = GetWorldPositionToBeSet(vectorIndex, value);
             Vector3 oldPosition = PartUtil.GetPosition(part, Space.World, compoundTargetSelected);
             Bounds partBounds;
@@ -490,6 +487,8 @@ namespace PreciseEditor
             {
                 return value;
             }
+
+            PushPos();
 
             if (part.isCompund)
             {
