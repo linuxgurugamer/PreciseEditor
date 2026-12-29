@@ -526,36 +526,32 @@ namespace PreciseEditor
 
         private string SetRotation(int vectorIndex, string value, bool saveCurrent = true)
         {
+            if (!float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture.NumberFormat, out float fValue))
+                return GetRotation(vectorIndex);
+
             if (saveCurrent)
                 PushRot();
 
-            float fValue = float.Parse(value, CultureInfo.InvariantCulture.NumberFormat);
             Quaternion rotation = PartUtil.GetRotation(part, referenceSpace, compoundTargetSelected);
-            Vector3 partEulerAngles = rotation.eulerAngles;
+            Vector3 targetEuler = rotation.eulerAngles;
+            targetEuler[vectorIndex] = fValue;
+            ApplyRotation(Quaternion.Euler(targetEuler));
 
-            Vector3 eulerAngles = new Vector3(0, 0, 0);
-            if (vectorIndex == 2 && EditorDriver.editorFacility == EditorFacility.VAB)
-            {
-                eulerAngles[vectorIndex] = partEulerAngles[vectorIndex];
-            }
-            else
-            {
-                if (vectorIndex == 1)
-                    eulerAngles[vectorIndex] = fValue - partEulerAngles[vectorIndex];
-                else
-                    eulerAngles[vectorIndex] = partEulerAngles[vectorIndex] - fValue;
-            }
+            return value;
+        }
 
+        private void ApplyRotation(Quaternion targetRotation)
+        {
             if (part.isCompund)
             {
-                CompoundPartTransform.Rotate((CompoundPart)part, eulerAngles, referenceSpace, compoundTargetSelected);
+                CompoundPartTransform.SetRotation((CompoundPart)part, targetRotation, referenceSpace, compoundTargetSelected);
             }
             else
             {
-                PartTransform.Rotate(part, eulerAngles, referenceSpace);
+                PartTransform.SetRotation(part, targetRotation, referenceSpace);
             }
-            
-            return value;
+
+            partRotation = PartUtil.GetRotation(part, referenceSpace, compoundTargetSelected);
         }
 
         private string GetRotation(int vectorIndex)
@@ -753,12 +749,8 @@ namespace PreciseEditor
 
         private void RotateZero()
         {
-            for (int i = 0; i < 3; i++)
-            {
-                SetRotation(0, "0");
-                SetRotation(1, "0");
-                SetRotation(2, "0");
-            }
+            PushRot();
+            ApplyRotation(Quaternion.identity);
         }
         private void Rotate(int vectorIndex, bool inverse)
         {

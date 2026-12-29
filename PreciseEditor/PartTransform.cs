@@ -42,6 +42,32 @@ namespace PreciseEditor
             EditorLogic.fetch.SetBackup();
         }
 
+        public static void SetRotation(Part part, Quaternion targetRotation, Space space)
+        {
+            Quaternion currentWorld = part.transform.rotation;
+            Quaternion targetWorld = (space == Space.Self && part.transform.parent != null)
+                ? part.transform.parent.rotation * targetRotation
+                : targetRotation;
+
+            Quaternion deltaWorld = targetWorld * Quaternion.Inverse(currentWorld);
+            Quaternion deltaSelf = Quaternion.Inverse(currentWorld) * targetWorld;
+
+            part.transform.rotation = targetWorld;
+            UpdateEditorGizmo(part);
+            GameEvents.onEditorPartEvent.Fire(ConstructionEventType.PartRotated, part);
+
+            if (part.symMethod == SymmetryMethod.Mirror)
+            {
+                RotateMirrorSymmetryCounterparts(part, deltaWorld);
+            }
+            else if (part.symMethod == SymmetryMethod.Radial)
+            {
+                RotateRadialSymmetryCounterparts(part, deltaSelf);
+            }
+
+            EditorLogic.fetch.SetBackup();
+        }
+
         private static void UpdateMirrorSymmetryCounterpartsPosition(Part part)
         {
             Vector3 mirrorPosition = MirrorPosition(part.transform.position);
@@ -95,6 +121,36 @@ namespace PreciseEditor
             }
         }
 
+        private static void RotateMirrorSymmetryCounterparts(Part part, Quaternion deltaWorld)
+        {
+            if (part.symmetryCounterparts == null || part.symmetryCounterparts.Count == 0)
+            {
+                return;
+            }
+
+            Quaternion rootRot = EditorLogic.RootPart.transform.rotation;
+            Quaternion deltaInRoot = Quaternion.Inverse(rootRot) * deltaWorld * rootRot;
+            deltaInRoot.ToAngleAxis(out float angle, out Vector3 axis);
+            if (angle > 180f)
+            {
+                angle -= 360f;
+            }
+            if (float.IsNaN(axis.x) || axis.sqrMagnitude < 1e-8f || Mathf.Abs(angle) < 1e-5f)
+            {
+                return;
+            }
+
+            Vector3 mirrorAxis = new Vector3(-axis.x, axis.y, axis.z);
+            mirrorAxis = EditorLogic.RootPart.transform.TransformDirection(mirrorAxis);
+
+            foreach (Part symmetryCounterpart in part.symmetryCounterparts)
+            {
+                symmetryCounterpart.transform.Rotate(mirrorAxis, -angle, Space.World);
+                UpdateEditorGizmo(symmetryCounterpart);
+                GameEvents.onEditorPartEvent.Fire(ConstructionEventType.PartRotated, symmetryCounterpart);
+            }
+        }
+
         private static void RotateRadialSymmetryCounterparts(Part part, Vector3 eulerAngles, Space space)
         {
             if (space == Space.World)
@@ -105,6 +161,21 @@ namespace PreciseEditor
             foreach (Part symmetryCounterpart in part.symmetryCounterparts)
             {
                 symmetryCounterpart.transform.Rotate(eulerAngles, Space.Self);
+                UpdateEditorGizmo(symmetryCounterpart);
+                GameEvents.onEditorPartEvent.Fire(ConstructionEventType.PartRotated, symmetryCounterpart);
+            }
+        }
+
+        private static void RotateRadialSymmetryCounterparts(Part part, Quaternion deltaSelf)
+        {
+            if (part.symmetryCounterparts == null || part.symmetryCounterparts.Count == 0)
+            {
+                return;
+            }
+
+            foreach (Part symmetryCounterpart in part.symmetryCounterparts)
+            {
+                symmetryCounterpart.transform.rotation = symmetryCounterpart.transform.rotation * deltaSelf;
                 UpdateEditorGizmo(symmetryCounterpart);
                 GameEvents.onEditorPartEvent.Fire(ConstructionEventType.PartRotated, symmetryCounterpart);
             }
