@@ -183,10 +183,6 @@ namespace PreciseEditor
             DialogGUIToggleButton toggleButtonAttachment = new DialogGUIToggleButton(showAttachment, "Attachment Rules", delegate { ToggleAttachment(); }, -1, LINE_HEIGHT);
             DialogGUIToggleButton toggleButtonColliders = new DialogGUIToggleButton(showColliders, "Colliders", delegate { ToggleColliders(); }, -1, LINE_HEIGHT);
 
-
-            DialogGUIToggleButton buttonApply = new DialogGUIToggleButton(showColliders, "Apply", delegate { ToggleColliders(); }, -1, LINE_HEIGHT);
-
-
             DialogGUISpace spaceToCenter = new DialogGUISpace(-1);
             DialogGUIButton buttonClose = new DialogGUIButton("Close", delegate { CloseWindow(); }, 140f, LINE_HEIGHT, true);
 
@@ -207,7 +203,7 @@ namespace PreciseEditor
                 DialogGUIButton buttonCompound = new DialogGUIButton(GetCompoundLabel, ToggleCompound, 100f, LINE_HEIGHT, false);
                 dialogGUIBaseList.Add(new DialogGUIHorizontalLayout(TextAnchor.MiddleCenter, labelCompound, buttonCompound));
             }
-            dialogGUIBaseList.Add(new DialogGUIHorizontalLayout(toggleButtonAttachment, buttonApply, toggleButtonColliders));
+            dialogGUIBaseList.Add(new DialogGUIHorizontalLayout(toggleButtonAttachment, toggleButtonColliders));
             dialogGUIBaseList.Add(new DialogGUIHorizontalLayout(spaceToCenter, buttonClose, spaceToCenter));
 
             string windowTitle = FormatLabel("Precise Editor - ") + part.partInfo.title;
